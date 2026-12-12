@@ -1,0 +1,47 @@
+plugins {
+    id 'com.android.application'
+}
+
+def storeFilePath = System.getenv("NPU_VOICE_STORE_FILE")
+def storePassword = System.getenv("NPU_VOICE_STORE_PASSWORD")
+def keyAlias = System.getenv("NPU_VOICE_KEY_ALIAS")
+def keyPassword = System.getenv("NPU_VOICE_KEY_PASSWORD")
+def hasReleaseSigning = storeFilePath && storePassword && keyAlias && keyPassword
+
+android {
+    namespace 'dev.npuvoice'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId "dev.npuvoice"
+        minSdk 24
+        targetSdk 35
+        versionCode 1
+        versionName "0.1.0"
+    }
+
+    signingConfigs {
+        release {
+            if (hasReleaseSigning) {
+                storeFile file(storeFilePath)
+                storePassword storePassword
+                keyAlias keyAlias
+                keyPassword keyPassword
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            if (hasReleaseSigning) {
+                signingConfig signingConfigs.release
+            }
+            minifyEnabled false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
