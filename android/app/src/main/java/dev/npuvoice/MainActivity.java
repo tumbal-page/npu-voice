@@ -17,6 +17,9 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 import androidx.core.content.ContextCompat;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
@@ -138,7 +141,13 @@ public final class MainActivity extends Activity {
         assetsContainer = new LinearLayout(this);
         assetsContainer.setOrientation(LinearLayout.VERTICAL);
         content.addView(assetsContainer);
+        ViewCompat.setOnApplyWindowInsetsListener(scroll, (view, windowInsets) -> {
+            Insets bars = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars());
+            content.setPadding(40, bars.top + 40, 40, bars.bottom + 40);
+            return windowInsets;
+        });
         setContentView(scroll);
+        ViewCompat.requestApplyInsets(scroll);
     }
 
     private void refreshModels() {

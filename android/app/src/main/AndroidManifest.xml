@@ -9,7 +9,7 @@
         android:allowBackup="true"
         android:extractNativeLibs="true"
         android:label="NPU Voice"
-        android:theme="@android:style/Theme.Material.Light">
+        android:theme="@android:style/Theme.Material.Light.NoActionBar">
         <activity
             android:name=".MainActivity"
             android:exported="true">
