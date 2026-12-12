@@ -147,7 +147,7 @@ public final class ModelStore {
         return FinishResult.IMPORTED;
     }
 
-    public void deletePart(ModelCatalog.Asset asset) {
+    public void deletePart(ModelCatalog.Asset asset) throws IOException {
         if (!hasTree()) {
             return;
         }
