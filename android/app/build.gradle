@@ -3,10 +3,10 @@ plugins {
 }
 
 def storeFilePath = System.getenv("NPU_VOICE_STORE_FILE")
-def storePassword = System.getenv("NPU_VOICE_STORE_PASSWORD")
-def keyAlias = System.getenv("NPU_VOICE_KEY_ALIAS")
-def keyPassword = System.getenv("NPU_VOICE_KEY_PASSWORD")
-def hasReleaseSigning = storeFilePath && storePassword && keyAlias && keyPassword
+def storePasswordValue = System.getenv("NPU_VOICE_STORE_PASSWORD")
+def keyAliasValue = System.getenv("NPU_VOICE_KEY_ALIAS")
+def keyPasswordValue = System.getenv("NPU_VOICE_KEY_PASSWORD")
+def hasReleaseSigning = storeFilePath && storePasswordValue && keyAliasValue && keyPasswordValue
 
 android {
     namespace 'dev.npuvoice'
@@ -24,9 +24,9 @@ android {
         release {
             if (hasReleaseSigning) {
                 storeFile file(storeFilePath)
-                storePassword storePassword
-                keyAlias keyAlias
-                keyPassword keyPassword
+                storePassword storePasswordValue
+                keyAlias keyAliasValue
+                keyPassword keyPasswordValue
             }
         }
     }
