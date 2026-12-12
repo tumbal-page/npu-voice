@@ -1,5 +1,6 @@
 #[cfg(feature = "android")]
 mod android;
+pub mod model;
 
 const REFERENCE_STAGES: &[&str] = &[
     "Separate vocals",

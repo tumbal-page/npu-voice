@@ -10,12 +10,12 @@ def hasReleaseSigning = storeFilePath && storePasswordValue && keyAliasValue && 
 
 android {
     namespace 'dev.npuvoice'
-    compileSdk 35
+    compileSdk 36
 
     defaultConfig {
         applicationId "dev.npuvoice"
         minSdk 24
-        targetSdk 35
+        targetSdk 36
         versionCode 1
         versionName "0.1.0"
     }
@@ -44,4 +44,14 @@ android {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
+
+    sourceSets {
+        main {
+            assets.srcDir "../../models"
+        }
+    }
+}
+
+dependencies {
+    testImplementation 'junit:junit:4.13.2'
 }

@@ -25,7 +25,13 @@ jobs:
           targets: aarch64-linux-android
 
       - name: Install Android packages
-        run: sdkmanager "platforms;android-35" "build-tools;35.0.0" "ndk;27.0.12077973"
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;27.0.12077973"
+
+      - name: Test Rust
+        run: |
+          cargo fmt --check
+          CARGO_BUILD_JOBS=2 cargo clippy --locked --all-features -- -D warnings
+          CARGO_BUILD_JOBS=2 cargo test --locked --all-features
 
       - name: Build Rust library
         run: |
@@ -33,6 +39,9 @@ jobs:
           cargo build --locked --release --features android --target aarch64-linux-android
           mkdir -p android/app/src/main/jniLibs/arm64-v8a
           cp target/aarch64-linux-android/release/libnpu_voice.so android/app/src/main/jniLibs/arm64-v8a/
+
+      - name: Test Android
+        run: ./android/gradlew -p android :app:testReleaseUnitTest :app:lintRelease
 
       - name: Decode signing keystore
         env:
@@ -49,7 +58,7 @@ jobs:
 
       - name: Verify APK signature
         run: |
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify android/app/build/outputs/apk/release/app-release.apk
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify android/app/build/outputs/apk/release/app-release.apk
 
       - uses: actions/upload-artifact@v4
         with:
