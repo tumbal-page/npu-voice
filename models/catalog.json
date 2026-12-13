@@ -13,6 +13,7 @@
       "licenseUrl": "https://github.com/snakers4/silero-vad/blob/446da2ad95fc90d67a3b12e12ea3f5410b9b3ec4/LICENSE",
       "backendVariants": ["cpu", "qnn-gpu"],
       "archiveMembers": [
+        "silero_vad-onnx-float/metadata.json",
         "silero_vad-onnx-float/silero_vad_onnx/silero_vad.onnx",
         "silero_vad-onnx-float/silero_vad_onnx/silero_vad.data"
       ],
@@ -30,6 +31,7 @@
       "licenseUrl": "https://github.com/snakers4/silero-vad/blob/master/LICENSE",
       "backendVariants": ["cpu", "qnn-htp"],
       "archiveMembers": [
+        "silero_vad-onnx-w8a16_mixed_int16/metadata.json",
         "silero_vad-onnx-w8a16_mixed_int16/silero_vad_onnx/silero_vad.onnx",
         "silero_vad-onnx-w8a16_mixed_int16/silero_vad_onnx/silero_vad.data"
       ],
