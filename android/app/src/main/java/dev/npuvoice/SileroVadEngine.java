@@ -5,6 +5,7 @@ import android.system.Os;
 
 import ai.onnxruntime.OnnxTensor;
 import ai.onnxruntime.OrtEnvironment;
+import ai.onnxruntime.OrtLoggingLevel;
 import ai.onnxruntime.OrtSession;
 
 import java.io.File;
@@ -68,7 +69,7 @@ public final class SileroVadEngine {
             String nativeDirectory
     ) throws Exception {
         OrtSession.SessionOptions options = new OrtSession.SessionOptions();
-        options.setLogSeverityLevel(2);
+        options.setSessionLogLevel(OrtLoggingLevel.ORT_LOGGING_LEVEL_INFO);
         if (backend == Backend.CPU) {
             return options;
         }
