@@ -82,6 +82,7 @@ mod tests {
         let catalog = catalog().expect("catalog parses");
         let mut asset = catalog.assets.into_iter().next().expect("asset");
 
+        asset.enabled = false;
         assert!(!asset.is_installable());
         asset.enabled = true;
         asset.sha256 = Some("a".repeat(64));

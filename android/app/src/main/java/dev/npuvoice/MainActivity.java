@@ -21,6 +21,8 @@ import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -33,6 +35,10 @@ public final class MainActivity extends Activity {
     static {
         System.loadLibrary("npu_voice");
     }
+
+    private static native long[] segmentVad(float[] probabilities, int numSamples);
+
+    private static native String pipelineStages();
 
     private final ExecutorService importExecutor = Executors.newSingleThreadExecutor();
 
@@ -163,7 +169,10 @@ public final class MainActivity extends Activity {
             Button action = new Button(this);
             boolean present = store.hasTree() && store.isPresent(asset);
             boolean verified = present && store.isVerified(asset);
-            if (verified) {
+            if (verified && "vad".equals(asset.stage)) {
+                action.setText("Run VAD comparison");
+                action.setOnClickListener(view -> runVadComparison(asset));
+            } else if (verified) {
                 action.setText("Verified");
                 action.setEnabled(false);
             } else if (!asset.isInstallable()) {
@@ -221,6 +230,109 @@ public final class MainActivity extends Activity {
                 runOnUiThread(() -> statusView.setText("Import failed: " + safeMessage(error)));
             }
         });
+    }
+
+    private void runVadComparison(ModelCatalog.Asset asset) {
+        statusView.setText("Running CPU baseline and accelerated VAD for " + asset.id + "…");
+        importExecutor.execute(() -> {
+            try {
+                WavReader.AudioData audio = readVadFixture();
+                SileroVadEngine engine = new SileroVadEngine(this, store);
+                SileroVadEngine.RunResult baseline = null;
+                StringBuilder errors = new StringBuilder();
+                try {
+                    baseline = engine.run(asset, SileroVadEngine.Backend.CPU, audio.samples);
+                } catch (Exception error) {
+                    errors.append("CPU: ").append(safeMessage(error)).append('\n');
+                }
+
+                SileroVadEngine.RunResult preferred = null;
+                for (SileroVadEngine.Backend backend : new SileroVadEngine.Backend[]{
+                        SileroVadEngine.Backend.QNN_HTP,
+                        SileroVadEngine.Backend.QNN_GPU
+                }) {
+                    if (!asset.backendVariants.contains(backend == SileroVadEngine.Backend.QNN_HTP ? "qnn-htp" : "qnn-gpu")) {
+                        continue;
+                    }
+                    try {
+                        preferred = engine.run(asset, backend, audio.samples);
+                        break;
+                    } catch (Exception error) {
+                        errors.append(backend.name()).append(": ").append(safeMessage(error)).append('\n');
+                    }
+                }
+                if (preferred == null) {
+                    preferred = baseline;
+                }
+                if (preferred == null) {
+                    throw new IllegalStateException(errors.toString());
+                }
+
+                long[] segments = segmentVad(preferred.probabilities, audio.samples.length);
+                StringBuilder message = new StringBuilder();
+                message.append("Actual backend: ").append(preferred.backend.name()).append('\n');
+                message.append("Init/inference: ").append(preferred.initMillis).append(" / ")
+                        .append(preferred.inferenceMillis).append(" ms\n");
+                message.append("Max probability: ").append(String.format(Locale.US, "%.4f", max(preferred.probabilities))).append('\n');
+                if (baseline != null && preferred.backend != SileroVadEngine.Backend.CPU) {
+                    message.append("Max |CPU - accelerated|: ")
+                            .append(String.format(Locale.US, "%.6f", maxDifference(baseline.probabilities, preferred.probabilities)))
+                            .append('\n');
+                }
+                message.append("Speech segments: ").append(formatSegments(segments));
+                if (errors.length() > 0) {
+                    message.append("\nFallback/errors:\n").append(errors);
+                }
+                runOnUiThread(() -> statusView.setText(message.toString()));
+            } catch (Exception error) {
+                runOnUiThread(() -> statusView.setText("VAD failed: " + safeMessage(error)));
+            }
+        });
+    }
+
+    private WavReader.AudioData readVadFixture() throws Exception {
+        try (InputStream input = getAssets().open("fixtures/vad-speech.wav")) {
+            ByteArrayOutputStream output = new ByteArrayOutputStream();
+            byte[] buffer = new byte[16_384];
+            int read;
+            while ((read = input.read(buffer)) != -1) {
+                output.write(buffer, 0, read);
+            }
+            return WavReader.pcm16(output.toByteArray());
+        }
+    }
+
+    private static float max(float[] values) {
+        float result = 0.0f;
+        for (float value : values) {
+            result = Math.max(result, value);
+        }
+        return result;
+    }
+
+    private static float maxDifference(float[] left, float[] right) {
+        if (left.length != right.length) {
+            return Float.NaN;
+        }
+        float result = 0.0f;
+        for (int index = 0; index < left.length; index++) {
+            result = Math.max(result, Math.abs(left[index] - right[index]));
+        }
+        return result;
+    }
+
+    private static String formatSegments(long[] segments) {
+        if (segments.length == 0) {
+            return "none";
+        }
+        StringBuilder result = new StringBuilder();
+        for (int index = 0; index < segments.length; index += 2) {
+            if (index > 0) {
+                result.append(", ");
+            }
+            result.append(String.format(Locale.US, "%.3f–%.3f s", segments[index] / 16_000.0, segments[index + 1] / 16_000.0));
+        }
+        return result.toString();
     }
 
     private void verifyExisting(ModelCatalog.Asset asset) {

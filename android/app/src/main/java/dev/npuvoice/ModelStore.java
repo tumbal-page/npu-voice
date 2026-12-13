@@ -8,13 +8,19 @@ import android.database.Cursor;
 import android.net.Uri;
 import android.provider.DocumentsContract;
 
+import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InterruptedIOException;
 import java.io.OutputStream;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.util.HashSet;
 import java.util.Locale;
+import java.util.Set;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
 
 public final class ModelStore {
     public enum FinishResult {
@@ -78,6 +84,35 @@ public final class ModelStore {
         HashResult result = hashDocument(document.uri);
         verify(asset, result.sizeBytes, result.sha256);
         preferences().edit().putBoolean("verified_" + asset.id, true).apply();
+    }
+
+    public File materializeVerified(ModelCatalog.Asset asset) throws IOException {
+        verifyExisting(asset);
+        if (asset.archiveMembers.isEmpty()) {
+            throw new IOException("Model has no declared runtime files");
+        }
+        File modelDirectory = new File(context.getCacheDir(), "models/" + asset.id);
+        if (!modelDirectory.exists() && !modelDirectory.mkdirs()) {
+            throw new IOException("Cannot create model cache");
+        }
+
+        if (asset.fileName.endsWith(".zip")) {
+            extractModelArchive(asset, modelDirectory);
+        } else {
+            DocumentInfo source = findChild(asset.fileName);
+            if (source == null) {
+                throw new IOException("Model file is missing");
+            }
+            File target = modelFile(modelDirectory, asset.archiveMembers.get(0));
+            writeStream(resolver.openInputStream(source.uri), target);
+        }
+
+        for (String member : asset.archiveMembers) {
+            if (member.endsWith(".onnx")) {
+                return modelFile(modelDirectory, member);
+            }
+        }
+        throw new IOException("Model archive has no ONNX file");
     }
 
     public FinishResult importAsset(ModelCatalog.Asset asset, Uri source, Progress progress) throws IOException {
@@ -163,6 +198,64 @@ public final class ModelStore {
         }
         if (actualSha256 == null || !asset.sha256.equalsIgnoreCase(actualSha256)) {
             throw new VerificationException("Model SHA-256 mismatch");
+        }
+    }
+
+    private void extractModelArchive(ModelCatalog.Asset asset, File modelDirectory) throws IOException {
+        DocumentInfo source = findChild(asset.fileName);
+        if (source == null) {
+            throw new IOException("Model archive is missing");
+        }
+        Set<String> remaining = new HashSet<>(asset.archiveMembers);
+        try (ZipInputStream zip = new ZipInputStream(resolver.openInputStream(source.uri))) {
+            ZipEntry entry;
+            while ((entry = zip.getNextEntry()) != null) {
+                if (!entry.isDirectory() && remaining.contains(entry.getName())) {
+                    writeOpenStream(zip, modelFile(modelDirectory, entry.getName()));
+                    remaining.remove(entry.getName());
+                }
+                zip.closeEntry();
+            }
+        }
+        if (!remaining.isEmpty()) {
+            throw new IOException("Model archive is incomplete: " + remaining);
+        }
+    }
+
+    private static File modelFile(File modelDirectory, String member) throws IOException {
+        File file = new File(modelDirectory, member);
+        String rootPath = modelDirectory.getCanonicalPath() + File.separator;
+        if (!file.getCanonicalPath().startsWith(rootPath)) {
+            throw new IOException("Unsafe model archive path");
+        }
+        File parent = file.getParentFile();
+        if (parent != null && !parent.exists() && !parent.mkdirs()) {
+            throw new IOException("Cannot create model cache directory");
+        }
+        return file;
+    }
+
+    private static void writeStream(InputStream input, File target) throws IOException {
+        if (input == null) {
+            throw new IOException("Cannot open model content");
+        }
+        try (InputStream source = input;
+             OutputStream output = new FileOutputStream(target)) {
+            byte[] buffer = new byte[BUFFER_SIZE];
+            int read;
+            while ((read = source.read(buffer)) != -1) {
+                output.write(buffer, 0, read);
+            }
+        }
+    }
+
+    private static void writeOpenStream(InputStream input, File target) throws IOException {
+        try (OutputStream output = new FileOutputStream(target)) {
+            byte[] buffer = new byte[BUFFER_SIZE];
+            int read;
+            while ((read = input.read(buffer)) != -1) {
+                output.write(buffer, 0, read);
+            }
         }
     }
 
