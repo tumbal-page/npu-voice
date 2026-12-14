@@ -271,6 +271,8 @@ public final class MainActivity extends Activity {
                 message.append("ORT CPU thread limit: 1\n");
                 message.append("Init/inference: ").append(preferred.initMillis).append(" / ")
                         .append(preferred.inferenceMillis).append(" ms\n");
+                message.append("ORT calls / frames per call: ").append(preferred.inferenceCalls).append(" / ")
+                        .append(preferred.framesPerRun).append('\n');
                 message.append("App CPU during inference: ").append(preferred.cpuMillis).append(" ms (")
                         .append(String.format(Locale.US, "%.1f", preferred.cpuPercent)).append("% wall)\n");
                 message.append("Max probability: ").append(String.format(Locale.US, "%.4f", max(preferred.probabilities))).append('\n');

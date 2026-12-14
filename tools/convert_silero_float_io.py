@@ -31,7 +31,73 @@ def quantized_producer(model, tensor_name):
     return producers[0]
 
 
-def convert(model):
+def unroll(model, frames):
+    if frames < 1:
+        raise ValueError("Unroll frame count must be positive")
+    if frames == 1:
+        return model
+
+    result = onnx.ModelProto()
+    result.CopyFrom(model)
+    del result.graph.input[:]
+    del result.graph.output[:]
+    del result.graph.node[:]
+    initializer_names = {tensor.name for tensor in model.graph.initializer}
+    base_inputs = {value.name: value for value in model.graph.input}
+    base_outputs = {value.name: value for value in model.graph.output}
+
+    for frame in range(frames):
+        audio = result.graph.input.add()
+        audio.CopyFrom(base_inputs["audio_chunk"])
+        audio.name = f"audio_chunk_{frame}"
+        output = result.graph.output.add()
+        output.CopyFrom(base_outputs["speech_prob"])
+        output.name = f"speech_prob_{frame}"
+    for name in ("state", "context"):
+        result.graph.input.add().CopyFrom(base_inputs[name])
+    for name in ("state_out", "context_out"):
+        result.graph.output.add().CopyFrom(base_outputs[name])
+
+    for frame in range(frames):
+        mapping = {
+            "audio_chunk": f"audio_chunk_{frame}",
+            "state": "state" if frame == 0 else f"state_{frame - 1}_out",
+            "context": "context" if frame == 0 else f"context_{frame - 1}_out",
+            "speech_prob": f"speech_prob_{frame}",
+            "state_out": "state_out" if frame == frames - 1 else f"state_{frame}_out_raw",
+            "context_out": "context_out" if frame == frames - 1 else f"context_{frame}_out_raw",
+        }
+
+        def renamed(name):
+            if not name or name in initializer_names:
+                return name
+            return mapping.get(name, f"frame_{frame}__{name}")
+
+        for original in model.graph.node:
+            node = result.graph.node.add()
+            node.CopyFrom(original)
+            node.name = f"frame_{frame}__{original.name}"
+            for index, name in enumerate(node.input):
+                node.input[index] = renamed(name)
+            for index, name in enumerate(node.output):
+                node.output[index] = renamed(name)
+        if frame < frames - 1:
+            for name in ("state", "context"):
+                raw = f"{name}_{frame}_out_raw"
+                negated = f"{name}_{frame}_out_negated"
+                output = f"{name}_{frame}_out"
+                result.graph.node.add().CopyFrom(onnx.helper.make_node(
+                    "Neg", [raw], [negated], name=f"frame_{frame}__{name}_boundary_neg_1"
+                ))
+                result.graph.node.add().CopyFrom(onnx.helper.make_node(
+                    "Neg", [negated], [output], name=f"frame_{frame}__{name}_boundary_neg_2"
+                ))
+
+    onnx.checker.check_model(result)
+    return result
+
+
+def convert(model, frames):
     converted = copy.deepcopy(model)
     input_nodes = []
     output_nodes = []
@@ -72,10 +138,10 @@ def convert(model):
     converted.graph.node.extend(original_nodes)
     converted.graph.node.extend(output_nodes)
     onnx.checker.check_model(converted)
-    return converted
+    return unroll(converted, frames)
 
 
-def convert_package(source, destination):
+def convert_package(source, destination, frames):
     with tempfile.TemporaryDirectory(prefix="silero-float-io-") as temporary:
         work = Path(temporary)
         with zipfile.ZipFile(source) as archive:
@@ -87,7 +153,7 @@ def convert_package(source, destination):
         model_path = model_paths[0]
         metadata_path = metadata_paths[0]
         model = onnx.load(model_path)
-        converted = convert(model)
+        converted = convert(model, frames)
         data_path = model_path.with_suffix(".data")
         data_path.unlink()
         onnx.save_model(
@@ -104,13 +170,20 @@ def convert_package(source, destination):
         metadata["precision"] = "PRECISION_W8A16_MIXED_INT16_FLOAT_IO"
         metadata["float_io_conversion"] = {
             "source": "Qualcomm AI Hub Silero-VAD 0.68.0 W8A16 mixed INT16",
-            "quantization_location": "inside_onnx_graph"
+            "quantization_location": "inside_onnx_graph",
+            "unroll_frames": frames
         }
-        for model_file in metadata["model_files"]:
-            for group in ("inputs", "outputs"):
-                for tensor in model_file[group]:
-                    tensor["dtype"] = "DTYPE_FLOAT"
-                    tensor.pop("quantization_parameters", None)
+        model_file = metadata["model_files"][0]
+        for group, values in (("inputs", converted.graph.input), ("outputs", converted.graph.output)):
+            model_file[group] = [
+                {
+                    "name": value.name,
+                    "shape": [dimension.dim_value for dimension in value.type.tensor_type.shape.dim],
+                    "dtype": "DTYPE_FLOAT",
+                    "io_type": "IO_TYPE_TENSOR"
+                }
+                for value in values
+            ]
         metadata_path.write_text(json.dumps(metadata, indent=2) + "\n")
 
         destination.parent.mkdir(parents=True, exist_ok=True)
@@ -124,8 +197,9 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("source", type=Path)
     parser.add_argument("destination", type=Path)
+    parser.add_argument("--unroll", type=int, default=1)
     args = parser.parse_args()
-    convert_package(args.source, args.destination)
+    convert_package(args.source, args.destination, args.unroll)
 
 
 if __name__ == "__main__":

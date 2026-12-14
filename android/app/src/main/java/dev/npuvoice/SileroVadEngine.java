@@ -11,7 +11,10 @@ import ai.onnxruntime.OrtSession;
 
 import java.io.File;
 import java.nio.FloatBuffer;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 public final class SileroVadEngine {
@@ -28,13 +31,17 @@ public final class SileroVadEngine {
         public final long inferenceMillis;
         public final long cpuMillis;
         public final float cpuPercent;
+        public final int inferenceCalls;
+        public final int framesPerRun;
 
         RunResult(
                 Backend backend,
                 float[] probabilities,
                 long initMillis,
                 long inferenceMillis,
-                long cpuMillis
+                long cpuMillis,
+                int inferenceCalls,
+                int framesPerRun
         ) {
             this.backend = backend;
             this.probabilities = probabilities;
@@ -42,6 +49,8 @@ public final class SileroVadEngine {
             this.inferenceMillis = inferenceMillis;
             this.cpuMillis = cpuMillis;
             this.cpuPercent = inferenceMillis == 0L ? 0.0f : 100.0f * cpuMillis / inferenceMillis;
+            this.inferenceCalls = inferenceCalls;
+            this.framesPerRun = framesPerRun;
         }
     }
 
@@ -67,12 +76,23 @@ public final class SileroVadEngine {
         try (OrtSession.SessionOptions options = sessionOptions(environment, backend, nativeDirectory);
              OrtSession session = environment.createSession(model.getAbsolutePath(), options)) {
             long initMillis = (System.nanoTime() - initStart) / 1_000_000L;
+            int framesPerRun = Math.max(1, session.getInputNames().size() - 2);
+            int frameCount = (samples.length + CHUNK_SIZE - 1) / CHUNK_SIZE;
+            int inferenceCalls = (frameCount + framesPerRun - 1) / framesPerRun;
             long inferenceStart = System.nanoTime();
             long cpuStart = Process.getElapsedCpuTime();
-            float[] probabilities = runWindows(environment, session, samples);
+            float[] probabilities = runWindows(environment, session, samples, framesPerRun);
             long inferenceMillis = (System.nanoTime() - inferenceStart) / 1_000_000L;
             long cpuMillis = Process.getElapsedCpuTime() - cpuStart;
-            return new RunResult(backend, probabilities, initMillis, inferenceMillis, cpuMillis);
+            return new RunResult(
+                    backend,
+                    probabilities,
+                    initMillis,
+                    inferenceMillis,
+                    cpuMillis,
+                    inferenceCalls,
+                    framesPerRun
+            );
         }
     }
 
@@ -106,40 +126,64 @@ public final class SileroVadEngine {
     private static float[] runWindows(
             OrtEnvironment environment,
             OrtSession session,
-            float[] samples
+            float[] samples,
+            int framesPerRun
     ) throws Exception {
         int count = (samples.length + CHUNK_SIZE - 1) / CHUNK_SIZE;
         float[] probabilities = new float[count];
+        float[][] audioData = new float[framesPerRun][CHUNK_SIZE];
+        Map<String, OnnxTensor> inputs = new HashMap<>();
+        List<OnnxTensor> audioTensors = new ArrayList<>(framesPerRun);
         OnnxTensor state = OnnxTensor.createTensor(environment, new float[1][2][128]);
         OnnxTensor context = OnnxTensor.createTensor(environment, new float[1][64]);
         try {
-            for (int index = 0; index < count; index++) {
-                float[] frame = new float[CHUNK_SIZE];
-                int offset = index * CHUNK_SIZE;
-                int length = Math.min(CHUNK_SIZE, samples.length - offset);
-                System.arraycopy(samples, offset, frame, 0, length);
-                try (OnnxTensor audio = OnnxTensor.createTensor(
-                        environment,
-                        FloatBuffer.wrap(frame),
-                        new long[]{1, CHUNK_SIZE}
-                )) {
-                    Map<String, OnnxTensor> inputs = new HashMap<>();
-                    inputs.put("audio_chunk", audio);
-                    inputs.put("state", state);
-                    inputs.put("context", context);
+            for (int baseFrame = 0; baseFrame < count; baseFrame += framesPerRun) {
+                inputs.clear();
+                inputs.put("state", state);
+                inputs.put("context", context);
+                for (int frameIndex = 0; frameIndex < framesPerRun; frameIndex++) {
+                    int index = baseFrame + frameIndex;
+                    float[] frame = audioData[frameIndex];
+                    Arrays.fill(frame, 0.0f);
+                    if (index < count) {
+                        int offset = index * CHUNK_SIZE;
+                        int length = Math.min(CHUNK_SIZE, samples.length - offset);
+                        System.arraycopy(samples, offset, frame, 0, length);
+                    }
+                    OnnxTensor audio = OnnxTensor.createTensor(
+                            environment,
+                            FloatBuffer.wrap(frame),
+                            new long[]{1, CHUNK_SIZE}
+                    );
+                    audioTensors.add(audio);
+                    String name = framesPerRun == 1 ? "audio_chunk" : "audio_chunk_" + frameIndex;
+                    inputs.put(name, audio);
+                }
+                try {
                     try (OrtSession.Result result = session.run(inputs)) {
-                        float[][] probability = (float[][]) result.get(0).getValue();
-                        probabilities[index] = probability[0][0];
-                        Object nextState = result.get(1).getValue();
-                        Object nextContext = result.get(2).getValue();
+                        int validFrames = Math.min(framesPerRun, count - baseFrame);
+                        for (int frameIndex = 0; frameIndex < validFrames; frameIndex++) {
+                            float[][] probability = (float[][]) result.get(frameIndex).getValue();
+                            probabilities[baseFrame + frameIndex] = probability[0][0];
+                        }
+                        Object nextState = result.get(framesPerRun).getValue();
+                        Object nextContext = result.get(framesPerRun + 1).getValue();
                         state.close();
                         context.close();
                         state = OnnxTensor.createTensor(environment, nextState);
                         context = OnnxTensor.createTensor(environment, nextContext);
                     }
+                } finally {
+                    for (OnnxTensor audio : audioTensors) {
+                        audio.close();
+                    }
+                    audioTensors.clear();
                 }
             }
         } finally {
+            for (OnnxTensor audio : audioTensors) {
+                audio.close();
+            }
             state.close();
             context.close();
         }

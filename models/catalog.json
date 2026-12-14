@@ -39,6 +39,25 @@
       "enabled": true
     },
     {
+      "id": "silero-vad-w8a16-float-io-unroll16",
+      "version": "0.68.0-float-io-unroll16.1",
+      "stage": "vad",
+      "fileName": "silero_vad-onnx-w8a16-float-io-unroll16.zip",
+      "sourceUrl": "https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/silero_vad/releases/v0.68.0/silero_vad-onnx-w8a16_mixed_int16.zip",
+      "sizeBytes": 904011,
+      "sha256": "d6653b94218d7aba94812e387b6a75532bc29f7e29899e92a83c9d81c0f05c5b",
+      "manualOnly": true,
+      "license": "MIT",
+      "licenseUrl": "https://github.com/snakers4/silero-vad/blob/master/LICENSE",
+      "backendVariants": ["qnn-htp"],
+      "archiveMembers": [
+        "silero_vad-onnx-w8a16_mixed_int16/metadata.json",
+        "silero_vad-onnx-w8a16_mixed_int16/silero_vad_onnx/silero_vad.onnx",
+        "silero_vad-onnx-w8a16_mixed_int16/silero_vad_onnx/silero_vad.data"
+      ],
+      "enabled": true
+    },
+    {
       "id": "kim-vocal-2",
       "version": "all_public_uvr_models",
       "stage": "separation",

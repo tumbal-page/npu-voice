@@ -115,12 +115,17 @@ mod tests {
             assert!(asset.requires_manual_import());
         }
 
-        assert!(catalog
-            .assets
-            .iter()
-            .find(|asset| asset.id == "silero-vad-w8a16-float-io")
-            .expect("converted NPU model")
-            .requires_manual_import());
+        for id in [
+            "silero-vad-w8a16-float-io",
+            "silero-vad-w8a16-float-io-unroll16",
+        ] {
+            assert!(catalog
+                .assets
+                .iter()
+                .find(|asset| asset.id == id)
+                .expect("converted NPU model")
+                .requires_manual_import());
+        }
 
         for id in ["silero-vad-float", "kim-vocal-2", "english-mfa-v3-1-0"] {
             let asset = catalog
