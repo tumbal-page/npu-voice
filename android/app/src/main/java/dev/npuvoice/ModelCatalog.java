@@ -70,6 +70,7 @@ public final class ModelCatalog {
         public final List<String> backendVariants;
         public final List<String> archiveMembers;
         public final boolean enabled;
+        public final boolean manualOnly;
 
         private Asset(JSONObject json) throws JSONException {
             id = json.getString("id");
@@ -84,6 +85,7 @@ public final class ModelCatalog {
             backendVariants = stringList(json.getJSONArray("backendVariants"));
             archiveMembers = stringList(json.getJSONArray("archiveMembers"));
             enabled = json.getBoolean("enabled");
+            manualOnly = json.optBoolean("manualOnly", false);
         }
 
         Asset(long sizeBytes, boolean enabled, String sha256) {
@@ -99,6 +101,7 @@ public final class ModelCatalog {
             backendVariants = Collections.singletonList("cpu");
             archiveMembers = Collections.singletonList("test.bin");
             this.enabled = enabled;
+            manualOnly = false;
         }
 
         private static List<String> stringList(JSONArray json) throws JSONException {
@@ -110,7 +113,7 @@ public final class ModelCatalog {
         }
 
         public boolean requiresManualImport() {
-            return sizeBytes > MANUAL_IMPORT_THRESHOLD_BYTES;
+            return manualOnly || sizeBytes > MANUAL_IMPORT_THRESHOLD_BYTES;
         }
 
         public boolean isInstallable() {

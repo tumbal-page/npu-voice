@@ -24,11 +24,13 @@ pub struct ModelAsset {
     pub backend_variants: Vec<String>,
     pub archive_members: Vec<String>,
     pub enabled: bool,
+    #[serde(default)]
+    pub manual_only: bool,
 }
 
 impl ModelAsset {
     pub fn requires_manual_import(&self) -> bool {
-        self.size_bytes > MANUAL_IMPORT_THRESHOLD_BYTES
+        self.manual_only || self.size_bytes > MANUAL_IMPORT_THRESHOLD_BYTES
     }
 
     pub fn is_installable(&self) -> bool {
@@ -112,6 +114,13 @@ mod tests {
                 .expect("selected model");
             assert!(asset.requires_manual_import());
         }
+
+        assert!(catalog
+            .assets
+            .iter()
+            .find(|asset| asset.id == "silero-vad-w8a16-float-io")
+            .expect("converted NPU model")
+            .requires_manual_import());
 
         for id in ["silero-vad-float", "kim-vocal-2", "english-mfa-v3-1-0"] {
             let asset = catalog
