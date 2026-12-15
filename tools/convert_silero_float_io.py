@@ -141,7 +141,57 @@ def convert(model, frames):
     return unroll(converted, frames)
 
 
-def convert_package(source, destination, frames):
+def convert_int16_io(model):
+    converted = copy.deepcopy(model)
+    input_nodes = []
+    output_nodes = []
+    original_nodes = list(converted.graph.node)
+
+    for value_info in converted.graph.input:
+        int16_name = value_info.name
+        uint16_name = int16_name + "__uint16"
+        for node in original_nodes:
+            for index, name in enumerate(node.input):
+                if name == int16_name:
+                    node.input[index] = uint16_name
+        value_info.type.tensor_type.elem_type = onnx.TensorProto.INT16
+        input_nodes.append(
+            onnx.helper.make_node(
+                "Cast",
+                [int16_name],
+                [uint16_name],
+                to=onnx.TensorProto.UINT16,
+                name="int16_io__" + int16_name + "_cast",
+            )
+        )
+
+    for value_info in converted.graph.output:
+        int16_name = value_info.name
+        uint16_name = int16_name + "__uint16"
+        for node in original_nodes:
+            for index, name in enumerate(node.output):
+                if name == int16_name:
+                    node.output[index] = uint16_name
+        value_info.type.tensor_type.elem_type = onnx.TensorProto.INT16
+        output_nodes.append(
+            onnx.helper.make_node(
+                "Cast",
+                [uint16_name],
+                [int16_name],
+                to=onnx.TensorProto.INT16,
+                name="int16_io__" + int16_name + "_cast",
+            )
+        )
+
+    del converted.graph.node[:]
+    converted.graph.node.extend(input_nodes)
+    converted.graph.node.extend(original_nodes)
+    converted.graph.node.extend(output_nodes)
+    onnx.checker.check_model(converted)
+    return converted
+
+
+def convert_package(source, destination, frames, io_type):
     with tempfile.TemporaryDirectory(prefix="silero-float-io-") as temporary:
         work = Path(temporary)
         with zipfile.ZipFile(source) as archive:
@@ -153,7 +203,12 @@ def convert_package(source, destination, frames):
         model_path = model_paths[0]
         metadata_path = metadata_paths[0]
         model = onnx.load(model_path)
-        converted = convert(model, frames)
+        if io_type == "int16":
+            if frames != 1:
+                raise ValueError("INT16 I/O does not support unrolling")
+            converted = convert_int16_io(model)
+        else:
+            converted = convert(model, frames)
         data_path = model_path.with_suffix(".data")
         data_path.unlink()
         onnx.save_model(
@@ -167,23 +222,33 @@ def convert_package(source, destination, frames):
         )
 
         metadata = json.loads(metadata_path.read_text())
-        metadata["precision"] = "PRECISION_W8A16_MIXED_INT16_FLOAT_IO"
-        metadata["float_io_conversion"] = {
-            "source": "Qualcomm AI Hub Silero-VAD 0.68.0 W8A16 mixed INT16",
-            "quantization_location": "inside_onnx_graph",
-            "unroll_frames": frames
-        }
         model_file = metadata["model_files"][0]
-        for group, values in (("inputs", converted.graph.input), ("outputs", converted.graph.output)):
-            model_file[group] = [
-                {
-                    "name": value.name,
-                    "shape": [dimension.dim_value for dimension in value.type.tensor_type.shape.dim],
-                    "dtype": "DTYPE_FLOAT",
-                    "io_type": "IO_TYPE_TENSOR"
-                }
-                for value in values
-            ]
+        if io_type == "int16":
+            metadata["precision"] = "PRECISION_W8A16_MIXED_INT16_INT16_IO"
+            metadata["int16_io_conversion"] = {
+                "source": "Qualcomm AI Hub Silero-VAD 0.68.0 W8A16 mixed INT16",
+                "quantization_location": "unchanged_original_graph"
+            }
+            for group in ("inputs", "outputs"):
+                for tensor in model_file[group]:
+                    tensor["dtype"] = "DTYPE_INT16"
+        else:
+            metadata["precision"] = "PRECISION_W8A16_MIXED_INT16_FLOAT_IO"
+            metadata["float_io_conversion"] = {
+                "source": "Qualcomm AI Hub Silero-VAD 0.68.0 W8A16 mixed INT16",
+                "quantization_location": "inside_onnx_graph",
+                "unroll_frames": frames
+            }
+            for group, values in (("inputs", converted.graph.input), ("outputs", converted.graph.output)):
+                model_file[group] = [
+                    {
+                        "name": value.name,
+                        "shape": [dimension.dim_value for dimension in value.type.tensor_type.shape.dim],
+                        "dtype": "DTYPE_FLOAT",
+                        "io_type": "IO_TYPE_TENSOR"
+                    }
+                    for value in values
+                ]
         metadata_path.write_text(json.dumps(metadata, indent=2) + "\n")
 
         destination.parent.mkdir(parents=True, exist_ok=True)
@@ -198,8 +263,9 @@ def main():
     parser.add_argument("source", type=Path)
     parser.add_argument("destination", type=Path)
     parser.add_argument("--unroll", type=int, default=1)
+    parser.add_argument("--io-type", choices=("float", "int16"), default="float")
     args = parser.parse_args()
-    convert_package(args.source, args.destination, args.unroll)
+    convert_package(args.source, args.destination, args.unroll, args.io_type)
 
 
 if __name__ == "__main__":

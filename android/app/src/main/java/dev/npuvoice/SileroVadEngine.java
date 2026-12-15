@@ -4,7 +4,6 @@ import android.content.Context;
 import android.os.Process;
 import android.system.Os;
 
-import ai.onnxruntime.OnnxJavaType;
 import ai.onnxruntime.OnnxTensor;
 import ai.onnxruntime.OrtEnvironment;
 import ai.onnxruntime.OrtLoggingLevel;
@@ -240,8 +239,8 @@ public final class SileroVadEngine {
         short[] contextData = new short[64];
         Arrays.fill(stateData, (short) quantization.state.zeroPoint);
         Arrays.fill(contextData, (short) quantization.context.zeroPoint);
-        OnnxTensor state = uint16Tensor(environment, stateData, new long[]{1, 2, 128});
-        OnnxTensor context = uint16Tensor(environment, contextData, new long[]{1, 64});
+        OnnxTensor state = int16Tensor(environment, stateData, new long[]{1, 2, 128});
+        OnnxTensor context = int16Tensor(environment, contextData, new long[]{1, 64});
         try {
             for (int index = 0; index < count; index++) {
                 float[] frame = new float[CHUNK_SIZE];
@@ -249,7 +248,7 @@ public final class SileroVadEngine {
                 int length = Math.min(CHUNK_SIZE, samples.length - offset);
                 System.arraycopy(samples, offset, frame, 0, length);
                 short[] audioData = quantize(frame, quantization.audio);
-                try (OnnxTensor audio = uint16Tensor(environment, audioData, new long[]{1, CHUNK_SIZE})) {
+                try (OnnxTensor audio = int16Tensor(environment, audioData, new long[]{1, CHUNK_SIZE})) {
                     Map<String, OnnxTensor> inputs = new HashMap<>();
                     inputs.put("audio_chunk", audio);
                     inputs.put("state", state);
@@ -277,8 +276,8 @@ public final class SileroVadEngine {
                         }
                         state.close();
                         context.close();
-                        state = uint16Tensor(environment, stateData, new long[]{1, 2, 128});
-                        context = uint16Tensor(environment, contextData, new long[]{1, 64});
+                        state = int16Tensor(environment, stateData, new long[]{1, 2, 128});
+                        context = int16Tensor(environment, contextData, new long[]{1, 64});
                     }
                 }
             }
@@ -289,12 +288,12 @@ public final class SileroVadEngine {
         return probabilities;
     }
 
-    private static OnnxTensor uint16Tensor(
+    private static OnnxTensor int16Tensor(
             OrtEnvironment environment,
             short[] values,
             long[] shape
     ) throws Exception {
-        return OnnxTensor.createTensor(environment, ShortBuffer.wrap(values), shape, OnnxJavaType.UINT16);
+        return OnnxTensor.createTensor(environment, ShortBuffer.wrap(values), shape);
     }
 
     private static short[] quantize(float[] values, TensorQuantization quantization) {
@@ -350,7 +349,7 @@ public final class SileroVadEngine {
             JSONObject root = new JSONObject(readText(metadata));
             JSONObject model = root.getJSONArray("model_files").getJSONObject(0);
             TensorQuantization audio = TensorQuantization.read(model, "inputs", "audio_chunk");
-            if (!"DTYPE_UINT16".equals(audio.dtype)) {
+            if (!"DTYPE_INT16".equals(audio.dtype)) {
                 return null;
             }
             return new Quantization(
