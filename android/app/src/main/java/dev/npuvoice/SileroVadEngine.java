@@ -10,10 +10,11 @@ import ai.onnxruntime.OrtLoggingLevel;
 import ai.onnxruntime.OrtSession;
 
 import java.io.File;
-import java.nio.ByteBuffer;
-import java.nio.ByteOrder;
 import java.nio.FloatBuffer;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 public final class SileroVadEngine {
@@ -32,6 +33,7 @@ public final class SileroVadEngine {
         public final float cpuPercent;
         public final int inferenceCalls;
         public final int framesPerRun;
+        public final String profilePath;
 
         RunResult(
                 Backend backend,
@@ -40,7 +42,8 @@ public final class SileroVadEngine {
                 long inferenceMillis,
                 long cpuMillis,
                 int inferenceCalls,
-                int framesPerRun
+                int framesPerRun,
+                String profilePath
         ) {
             this.backend = backend;
             this.probabilities = probabilities;
@@ -50,6 +53,7 @@ public final class SileroVadEngine {
             this.cpuPercent = inferenceMillis == 0L ? 0.0f : 100.0f * cpuMillis / inferenceMillis;
             this.inferenceCalls = inferenceCalls;
             this.framesPerRun = framesPerRun;
+            this.profilePath = profilePath;
         }
     }
 
@@ -71,8 +75,13 @@ public final class SileroVadEngine {
         String nativeDirectory = context.getApplicationInfo().nativeLibraryDir;
         Os.setenv("ADSP_LIBRARY_PATH", nativeDirectory + ":/vendor/lib/rfsa/adsp", true);
         OrtEnvironment environment = OrtEnvironment.getEnvironment();
+        File profileDirectory = context.getExternalFilesDir(null);
+        if (profileDirectory == null) {
+            throw new IllegalStateException("External files directory is unavailable");
+        }
+        String profilePrefix = new File(profileDirectory, "silero-" + asset.id + "-").getAbsolutePath();
         long initStart = System.nanoTime();
-        try (OrtSession.SessionOptions options = sessionOptions(environment, backend, nativeDirectory);
+        try (OrtSession.SessionOptions options = sessionOptions(environment, backend, nativeDirectory, profilePrefix);
              OrtSession session = environment.createSession(model.getAbsolutePath(), options)) {
             long initMillis = (System.nanoTime() - initStart) / 1_000_000L;
             int framesPerRun = Math.max(1, session.getInputNames().size() - 2);
@@ -83,6 +92,7 @@ public final class SileroVadEngine {
             float[] probabilities = runWindows(environment, session, samples, framesPerRun);
             long inferenceMillis = (System.nanoTime() - inferenceStart) / 1_000_000L;
             long cpuMillis = Process.getElapsedCpuTime() - cpuStart;
+            String profilePath = session.endProfiling();
             return new RunResult(
                     backend,
                     probabilities,
@@ -90,7 +100,8 @@ public final class SileroVadEngine {
                     inferenceMillis,
                     cpuMillis,
                     inferenceCalls,
-                    framesPerRun
+                    framesPerRun,
+                    profilePath
             );
         }
     }
@@ -98,13 +109,15 @@ public final class SileroVadEngine {
     private static OrtSession.SessionOptions sessionOptions(
             OrtEnvironment environment,
             Backend backend,
-            String nativeDirectory
+            String nativeDirectory,
+            String profilePrefix
     ) throws Exception {
         OrtSession.SessionOptions options = new OrtSession.SessionOptions();
         options.setSessionLogLevel(OrtLoggingLevel.ORT_LOGGING_LEVEL_INFO);
         options.setExecutionMode(OrtSession.SessionOptions.ExecutionMode.SEQUENTIAL);
         options.setIntraOpNumThreads(1);
         options.setInterOpNumThreads(1);
+        options.enableProfiling(profilePrefix);
         if (backend == Backend.CPU) {
             return options;
         }
@@ -130,82 +143,61 @@ public final class SileroVadEngine {
     ) throws Exception {
         int count = (samples.length + CHUNK_SIZE - 1) / CHUNK_SIZE;
         float[] probabilities = new float[count];
-        FloatBuffer[] audioBuffers = new FloatBuffer[framesPerRun];
-        OnnxTensor[] audioTensors = new OnnxTensor[framesPerRun];
+        float[][] audioData = new float[framesPerRun][CHUNK_SIZE];
         Map<String, OnnxTensor> inputs = new HashMap<>();
+        List<OnnxTensor> audioTensors = new ArrayList<>(framesPerRun);
         OnnxTensor state = OnnxTensor.createTensor(environment, new float[1][2][128]);
         OnnxTensor context = OnnxTensor.createTensor(environment, new float[1][64]);
-        OrtSession.Result result = null;
         try {
-            for (int frameIndex = 0; frameIndex < framesPerRun; frameIndex++) {
-                FloatBuffer buffer = ByteBuffer.allocateDirect(CHUNK_SIZE * Float.BYTES)
-                        .order(ByteOrder.nativeOrder())
-                        .asFloatBuffer();
-                OnnxTensor audio = OnnxTensor.createTensor(
-                        environment,
-                        buffer,
-                        new long[]{1, CHUNK_SIZE}
-                );
-                audioBuffers[frameIndex] = buffer;
-                audioTensors[frameIndex] = audio;
-                String name = framesPerRun == 1 ? "audio_chunk" : "audio_chunk_" + frameIndex;
-                inputs.put(name, audio);
-            }
             for (int baseFrame = 0; baseFrame < count; baseFrame += framesPerRun) {
+                inputs.clear();
                 inputs.put("state", state);
                 inputs.put("context", context);
                 for (int frameIndex = 0; frameIndex < framesPerRun; frameIndex++) {
                     int index = baseFrame + frameIndex;
-                    FloatBuffer buffer = audioBuffers[frameIndex];
-                    buffer.clear();
+                    float[] frame = audioData[frameIndex];
+                    Arrays.fill(frame, 0.0f);
                     if (index < count) {
                         int offset = index * CHUNK_SIZE;
                         int length = Math.min(CHUNK_SIZE, samples.length - offset);
-                        buffer.put(samples, offset, length);
+                        System.arraycopy(samples, offset, frame, 0, length);
                     }
-                    while (buffer.hasRemaining()) {
-                        buffer.put(0.0f);
-                    }
-                    buffer.rewind();
+                    OnnxTensor audio = OnnxTensor.createTensor(
+                            environment,
+                            FloatBuffer.wrap(frame),
+                            new long[]{1, CHUNK_SIZE}
+                    );
+                    audioTensors.add(audio);
+                    String name = framesPerRun == 1 ? "audio_chunk" : "audio_chunk_" + frameIndex;
+                    inputs.put(name, audio);
                 }
-                OrtSession.Result nextResult = session.run(inputs);
-                boolean completed = false;
                 try {
-                    int validFrames = Math.min(framesPerRun, count - baseFrame);
-                    for (int frameIndex = 0; frameIndex < validFrames; frameIndex++) {
-                        float[][] probability = (float[][]) nextResult.get(frameIndex).getValue();
-                        probabilities[baseFrame + frameIndex] = probability[0][0];
-                    }
-                    OnnxTensor nextState = (OnnxTensor) nextResult.get(framesPerRun);
-                    OnnxTensor nextContext = (OnnxTensor) nextResult.get(framesPerRun + 1);
-                    if (result == null) {
+                    try (OrtSession.Result result = session.run(inputs)) {
+                        int validFrames = Math.min(framesPerRun, count - baseFrame);
+                        for (int frameIndex = 0; frameIndex < validFrames; frameIndex++) {
+                            float[][] probability = (float[][]) result.get(frameIndex).getValue();
+                            probabilities[baseFrame + frameIndex] = probability[0][0];
+                        }
+                        Object nextState = result.get(framesPerRun).getValue();
+                        Object nextContext = result.get(framesPerRun + 1).getValue();
                         state.close();
                         context.close();
-                    } else {
-                        result.close();
+                        state = OnnxTensor.createTensor(environment, nextState);
+                        context = OnnxTensor.createTensor(environment, nextContext);
                     }
-                    result = nextResult;
-                    state = nextState;
-                    context = nextContext;
-                    completed = true;
                 } finally {
-                    if (!completed) {
-                        nextResult.close();
+                    for (OnnxTensor audio : audioTensors) {
+                        audio.close();
                     }
+                    audioTensors.clear();
                 }
             }
         } finally {
-            if (result == null) {
-                state.close();
-                context.close();
-            } else {
-                result.close();
-            }
             for (OnnxTensor audio : audioTensors) {
-                if (audio != null) {
-                    audio.close();
-                }
+                audio.close();
             }
+            state.close();
+            context.close();
         }
         return probabilities;
     }
