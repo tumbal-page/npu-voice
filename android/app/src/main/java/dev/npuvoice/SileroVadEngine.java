@@ -125,7 +125,7 @@ public final class SileroVadEngine {
             String profilePrefix
     ) throws Exception {
         OrtSession.SessionOptions options = new OrtSession.SessionOptions();
-        options.setSessionLogLevel(OrtLoggingLevel.ORT_LOGGING_LEVEL_INFO);
+        options.setSessionLogLevel(OrtLoggingLevel.ORT_LOGGING_LEVEL_VERBOSE);
         options.setExecutionMode(OrtSession.SessionOptions.ExecutionMode.SEQUENTIAL);
         options.setIntraOpNumThreads(1);
         options.setInterOpNumThreads(1);
@@ -133,6 +133,7 @@ public final class SileroVadEngine {
         if (backend == Backend.CPU) {
             return options;
         }
+        options.addSessionConfigEntry("session.disable_cpu_ep_fallback", "1");
         Map<String, String> providerOptions = new HashMap<>();
         if (backend == Backend.QNN_HTP) {
             providerOptions.put("backend_path", nativeDirectory + "/libQnnHtp.so");
