@@ -11,7 +11,7 @@
       "sha256": "a107aaa7c5ef21f08725697f98b07881f0fe54fce9dcfa6802aadba41f95b47f",
       "license": "MIT",
       "licenseUrl": "https://github.com/snakers4/silero-vad/blob/446da2ad95fc90d67a3b12e12ea3f5410b9b3ec4/LICENSE",
-      "backendVariants": ["cpu", "qnn-gpu"],
+      "backendVariants": ["cpu", "qnn-gpu", "qnn-htp"],
       "archiveMembers": [
         "silero_vad-onnx-float/metadata.json",
         "silero_vad-onnx-float/silero_vad_onnx/silero_vad.onnx",
