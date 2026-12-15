@@ -20,6 +20,24 @@
       "enabled": true
     },
     {
+      "id": "silero-vad-w8a16",
+      "version": "0.68.0",
+      "stage": "vad",
+      "fileName": "silero_vad-onnx-w8a16_mixed_int16.zip",
+      "sourceUrl": "https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/silero_vad/releases/v0.68.0/silero_vad-onnx-w8a16_mixed_int16.zip",
+      "sizeBytes": 879628,
+      "sha256": "01de019978f8454aaac4348f9b0274e20e627e777c20ad5ba2b2adce1088c310",
+      "license": "MIT",
+      "licenseUrl": "https://github.com/snakers4/silero-vad/blob/master/LICENSE",
+      "backendVariants": ["cpu", "qnn-htp"],
+      "archiveMembers": [
+        "silero_vad-onnx-w8a16_mixed_int16/metadata.json",
+        "silero_vad-onnx-w8a16_mixed_int16/silero_vad_onnx/silero_vad.onnx",
+        "silero_vad-onnx-w8a16_mixed_int16/silero_vad_onnx/silero_vad.data"
+      ],
+      "enabled": true
+    },
+    {
       "id": "silero-vad-w8a16-float-io",
       "version": "0.68.0-float-io.1",
       "stage": "vad",
