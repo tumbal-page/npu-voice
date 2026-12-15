@@ -133,7 +133,7 @@ public final class SileroVadEngine {
         if (backend == Backend.CPU) {
             return options;
         }
-        options.addSessionConfigEntry("session.disable_cpu_ep_fallback", "1");
+        options.addConfigEntry("session.disable_cpu_ep_fallback", "1");
         Map<String, String> providerOptions = new HashMap<>();
         if (backend == Backend.QNN_HTP) {
             providerOptions.put("backend_path", nativeDirectory + "/libQnnHtp.so");
