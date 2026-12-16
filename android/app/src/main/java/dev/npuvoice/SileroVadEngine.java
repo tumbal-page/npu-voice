@@ -333,10 +333,11 @@ public final class SileroVadEngine {
         static Quantization read(File metadata) throws IOException, JSONException {
             JSONObject root = new JSONObject(readText(metadata));
             JSONObject model = root.getJSONArray("model_files").getJSONObject(0);
-            TensorQuantization audio = TensorQuantization.read(model, "inputs", "audio_chunk");
-            if (!"DTYPE_INT16".equals(audio.dtype)) {
+            String firstDtype = model.getJSONArray("inputs").getJSONObject(0).getString("dtype");
+            if (!"DTYPE_INT16".equals(firstDtype)) {
                 return null;
             }
+            TensorQuantization audio = TensorQuantization.read(model, "inputs", "audio_chunk");
             return new Quantization(
                     audio,
                     TensorQuantization.read(model, "inputs", "state"),
