@@ -125,7 +125,6 @@ public final class SileroVadEngine {
         if (backend == Backend.QNN_HTP) {
             providerOptions.put("backend_path", nativeDirectory + "/libQnnHtp.so");
             providerOptions.put("htp_performance_mode", "burst");
-            providerOptions.put("htp_graph_finalization_optimization_mode", "2");
         } else {
             providerOptions.put("backend_path", nativeDirectory + "/libQnnGpu.so");
         }
