@@ -123,7 +123,7 @@ public final class ModelStore {
             File target = modelFile(modelDirectory, asset.archiveMembers.get(0));
             writeStream(resolver.openInputStream(source.uri), target);
         }
-        return new MaterializedPackage(modelDirectory, asset.archiveMembers);
+        return new MaterializedPackage(modelDirectory, new HashSet<>(asset.archiveMembers));
     }
 
     public File materializeVerified(ModelCatalog.Asset asset) throws IOException {

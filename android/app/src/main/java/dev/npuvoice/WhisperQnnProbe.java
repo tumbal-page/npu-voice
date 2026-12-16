@@ -121,7 +121,7 @@ public final class WhisperQnnProbe {
                             inputs.put("attention_mask", attention);
                             try (OrtSession.Result result = session.run(inputs)) {
                                 decoderRunMillis = elapsedMillis(start);
-                                ShortBuffer logits = result.get("logits").getShortBuffer();
+                                ShortBuffer logits = ((OnnxTensor) result.get("logits").get()).getShortBuffer();
                                 if (logits.capacity() != 51865) {
                                     throw new IOException("Unexpected logits capacity: " + logits.capacity());
                                 }
@@ -180,7 +180,7 @@ public final class WhisperQnnProbe {
             long[] shape,
             Map<String, OnnxTensor> destination
     ) throws OrtException {
-        ByteBuffer bytes = result.get(name).getByteBuffer();
+        ByteBuffer bytes = ((OnnxTensor) result.get(name).get()).getByteBuffer();
         if (bytes.capacity() != tensorBytes(shape)) {
             throw new IllegalStateException("Unexpected " + name + " byte count: " + bytes.capacity());
         }
@@ -217,9 +217,9 @@ public final class WhisperQnnProbe {
             throw new IllegalStateException("Missing tensor: " + name);
         }
         TensorInfo info = (TensorInfo) node.getInfo();
-        if (info.type != type || !Arrays.equals(info.shape, shape)) {
+        if (info.type != type || !Arrays.equals(info.getShape(), shape)) {
             throw new IllegalStateException("Unexpected " + name + " contract: "
-                    + info.type + " " + Arrays.toString(info.shape));
+                    + info.type + " " + Arrays.toString(info.getShape()));
         }
     }
 
