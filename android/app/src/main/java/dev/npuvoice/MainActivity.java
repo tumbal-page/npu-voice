@@ -268,7 +268,7 @@ public final class MainActivity extends Activity {
                 long[] segments = segmentVad(preferred.probabilities, audio.samples.length);
                 StringBuilder message = new StringBuilder();
                 message.append("Actual backend: ").append(preferred.backend.name()).append('\n');
-                message.append("QNN CPU fallback: disabled\n");
+                message.append("QNN CPU fallback: enabled\n");
                 message.append("HTP options: auto/default; ADSP path: app native only\n");
                 message.append("ORT CPU thread limit: 1\n");
                 message.append("Init/inference: ").append(preferred.initMillis).append(" / ")
