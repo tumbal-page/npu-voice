@@ -43,7 +43,6 @@ public final class SileroVadEngine {
         public final float cpuPercent;
         public final int inferenceCalls;
         public final int framesPerRun;
-        public final String profilePath;
 
         RunResult(
                 Backend backend,
@@ -52,8 +51,7 @@ public final class SileroVadEngine {
                 long inferenceMillis,
                 long cpuMillis,
                 int inferenceCalls,
-                int framesPerRun,
-                String profilePath
+                int framesPerRun
         ) {
             this.backend = backend;
             this.probabilities = probabilities;
@@ -63,7 +61,6 @@ public final class SileroVadEngine {
             this.cpuPercent = inferenceMillis == 0L ? 0.0f : 100.0f * cpuMillis / inferenceMillis;
             this.inferenceCalls = inferenceCalls;
             this.framesPerRun = framesPerRun;
-            this.profilePath = profilePath;
         }
     }
 
@@ -87,13 +84,8 @@ public final class SileroVadEngine {
         String nativeDirectory = context.getApplicationInfo().nativeLibraryDir;
         Os.setenv("ADSP_LIBRARY_PATH", nativeDirectory, true);
         OrtEnvironment environment = OrtEnvironment.getEnvironment();
-        File profileDirectory = context.getExternalFilesDir(null);
-        if (profileDirectory == null) {
-            throw new IllegalStateException("External files directory is unavailable");
-        }
-        String profilePrefix = new File(profileDirectory, "silero-" + asset.id + "-").getAbsolutePath();
         long initStart = System.nanoTime();
-        try (OrtSession.SessionOptions options = sessionOptions(environment, backend, nativeDirectory, profilePrefix);
+        try (OrtSession.SessionOptions options = sessionOptions(environment, backend, nativeDirectory);
              OrtSession session = environment.createSession(model.getAbsolutePath(), options)) {
             long initMillis = (System.nanoTime() - initStart) / 1_000_000L;
             int framesPerRun = Math.max(1, session.getInputNames().size() - 2);
@@ -104,7 +96,6 @@ public final class SileroVadEngine {
             float[] probabilities = runWindows(environment, session, samples, framesPerRun, quantization);
             long inferenceMillis = (System.nanoTime() - inferenceStart) / 1_000_000L;
             long cpuMillis = Process.getElapsedCpuTime() - cpuStart;
-            String profilePath = session.endProfiling();
             return new RunResult(
                     backend,
                     probabilities,
@@ -112,8 +103,7 @@ public final class SileroVadEngine {
                     inferenceMillis,
                     cpuMillis,
                     inferenceCalls,
-                    framesPerRun,
-                    profilePath
+                    framesPerRun
             );
         }
     }
@@ -121,21 +111,20 @@ public final class SileroVadEngine {
     private static OrtSession.SessionOptions sessionOptions(
             OrtEnvironment environment,
             Backend backend,
-            String nativeDirectory,
-            String profilePrefix
+            String nativeDirectory
     ) throws Exception {
         OrtSession.SessionOptions options = new OrtSession.SessionOptions();
         options.setSessionLogLevel(OrtLoggingLevel.ORT_LOGGING_LEVEL_VERBOSE);
         options.setExecutionMode(OrtSession.SessionOptions.ExecutionMode.SEQUENTIAL);
         options.setIntraOpNumThreads(1);
         options.setInterOpNumThreads(1);
-        options.enableProfiling(profilePrefix);
         if (backend == Backend.CPU) {
             return options;
         }
         Map<String, String> providerOptions = new HashMap<>();
         if (backend == Backend.QNN_HTP) {
             providerOptions.put("backend_path", nativeDirectory + "/libQnnHtp.so");
+            providerOptions.put("htp_performance_mode", "burst");
         } else {
             providerOptions.put("backend_path", nativeDirectory + "/libQnnGpu.so");
         }
