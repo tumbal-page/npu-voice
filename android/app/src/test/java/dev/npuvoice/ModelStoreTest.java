@@ -2,6 +2,11 @@ package dev.npuvoice;
 
 import org.junit.Test;
 
+import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.util.Set;
+
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertThrows;
 
@@ -31,5 +36,18 @@ public final class ModelStoreTest {
                 ModelStore.VerificationException.class,
                 () -> ModelStore.verify(asset, 10L, "0".repeat(64))
         );
+    }
+
+    @Test
+    public void materializedPackageChecksMembershipAndPaths() throws Exception {
+        File directory = Files.createTempDirectory("whisper-package").toFile();
+        ModelStore.MaterializedPackage modelPackage = new ModelStore.MaterializedPackage(
+                directory, Set.of("root/model.onnx", "../escape"));
+        assertEquals(
+                new File(directory, "root/model.onnx").getCanonicalPath(),
+                modelPackage.file("root/model.onnx").getCanonicalPath()
+        );
+        assertThrows(IOException.class, () -> modelPackage.file("decoder.onnx"));
+        assertThrows(IOException.class, () -> modelPackage.file("../escape"));
     }
 }

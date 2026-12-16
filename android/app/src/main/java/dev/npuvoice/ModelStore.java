@@ -32,6 +32,23 @@ public final class ModelStore {
         void onProgress(long bytes) throws InterruptedIOException;
     }
 
+    public static final class MaterializedPackage {
+        private final File directory;
+        private final Set<String> members;
+
+        MaterializedPackage(File directory, Set<String> members) {
+            this.directory = directory;
+            this.members = new HashSet<>(members);
+        }
+
+        public File file(String member) throws IOException {
+            if (!members.contains(member)) {
+                throw new IOException("Undeclared model member: " + member);
+            }
+            return modelFile(directory, member);
+        }
+    }
+
     public static final class VerificationException extends IOException {
         VerificationException(String message) {
             super(message);
@@ -86,7 +103,7 @@ public final class ModelStore {
         preferences().edit().putBoolean("verified_" + asset.id, true).apply();
     }
 
-    public File materializeVerified(ModelCatalog.Asset asset) throws IOException {
+    public MaterializedPackage materializeVerifiedPackage(ModelCatalog.Asset asset) throws IOException {
         verifyExisting(asset);
         if (asset.archiveMembers.isEmpty()) {
             throw new IOException("Model has no declared runtime files");
@@ -106,10 +123,14 @@ public final class ModelStore {
             File target = modelFile(modelDirectory, asset.archiveMembers.get(0));
             writeStream(resolver.openInputStream(source.uri), target);
         }
+        return new MaterializedPackage(modelDirectory, asset.archiveMembers);
+    }
 
+    public File materializeVerified(ModelCatalog.Asset asset) throws IOException {
+        MaterializedPackage modelPackage = materializeVerifiedPackage(asset);
         for (String member : asset.archiveMembers) {
             if (member.endsWith(".onnx")) {
-                return modelFile(modelDirectory, member);
+                return modelPackage.file(member);
             }
         }
         throw new IOException("Model archive has no ONNX file");

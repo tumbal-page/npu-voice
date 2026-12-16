@@ -172,6 +172,9 @@ public final class MainActivity extends Activity {
             if (verified && "vad".equals(asset.stage)) {
                 action.setText("Run accelerated VAD + CPU profile");
                 action.setOnClickListener(view -> runVadComparison(asset));
+            } else if (verified && "stt".equals(asset.stage)) {
+                action.setText("Run Whisper QNN probe");
+                action.setOnClickListener(view -> runWhisperProbe(asset));
             } else if (verified) {
                 action.setText("Verified");
                 action.setEnabled(false);
@@ -286,6 +289,18 @@ public final class MainActivity extends Activity {
                 runOnUiThread(() -> statusView.setText(message.toString()));
             } catch (Exception error) {
                 runOnUiThread(() -> statusView.setText("VAD failed: " + safeMessage(error)));
+            }
+        });
+    }
+
+    private void runWhisperProbe(ModelCatalog.Asset asset) {
+        statusView.setText("Running Whisper encoder/decoder QNN probe…");
+        importExecutor.execute(() -> {
+            try {
+                String result = new WhisperQnnProbe(this, store).run(asset);
+                runOnUiThread(() -> statusView.setText(result));
+            } catch (Exception error) {
+                runOnUiThread(() -> statusView.setText("Whisper probe failed: " + safeMessage(error)));
             }
         });
     }

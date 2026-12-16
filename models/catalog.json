@@ -54,17 +54,23 @@
     },
     {
       "id": "whisper-small-qnn-w8a16",
-      "version": "0.68.0",
+      "version": "0.68.0-int16-io.1",
       "stage": "stt",
-      "fileName": "whisper_small_quantized-precompiled_qnn_onnx-w8a16-qualcomm_snapdragon_8gen3.zip",
+      "fileName": "whisper_small_quantized-precompiled_qnn_onnx-w8a16-int16-io-qualcomm_snapdragon_8gen3.zip",
       "sourceUrl": "https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/whisper_small_quantized/releases/v0.68.0/whisper_small_quantized-precompiled_qnn_onnx-w8a16-qualcomm_snapdragon_8gen3.zip",
-      "sizeBytes": 285196969,
-      "sha256": null,
+      "sizeBytes": 285156608,
+      "sha256": "fea5adb1e64d001c4d879ac97ff3214c5d88ca98e0fd421f98d01220ba10f2b6",
       "license": "Apache-2.0",
       "licenseUrl": "https://github.com/huggingface/transformers/blob/v4.42.3/LICENSE",
       "backendVariants": ["qnn-htp"],
-      "archiveMembers": [],
-      "enabled": false
+      "archiveMembers": [
+        "whisper_small_quantized-precompiled_qnn_onnx-w8a16-qualcomm_snapdragon_8gen3/metadata.json",
+        "whisper_small_quantized-precompiled_qnn_onnx-w8a16-qualcomm_snapdragon_8gen3/encoder.onnx",
+        "whisper_small_quantized-precompiled_qnn_onnx-w8a16-qualcomm_snapdragon_8gen3/encoder.bin",
+        "whisper_small_quantized-precompiled_qnn_onnx-w8a16-qualcomm_snapdragon_8gen3/decoder.onnx",
+        "whisper_small_quantized-precompiled_qnn_onnx-w8a16-qualcomm_snapdragon_8gen3/decoder.bin"
+      ],
+      "enabled": true
     },
     {
       "id": "whisper-large-v3-turbo-qnn-w8a16",
