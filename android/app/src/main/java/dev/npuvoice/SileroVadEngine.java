@@ -137,10 +137,6 @@ public final class SileroVadEngine {
         Map<String, String> providerOptions = new HashMap<>();
         if (backend == Backend.QNN_HTP) {
             providerOptions.put("backend_path", nativeDirectory + "/libQnnHtp.so");
-            providerOptions.put("htp_arch", "73");
-            providerOptions.put("soc_model", "68");
-            providerOptions.put("htp_performance_mode", "burst");
-            providerOptions.put("htp_graph_finalization_optimization_mode", "2");
         } else {
             providerOptions.put("backend_path", nativeDirectory + "/libQnnGpu.so");
         }
