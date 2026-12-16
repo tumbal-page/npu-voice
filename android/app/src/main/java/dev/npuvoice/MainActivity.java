@@ -269,7 +269,7 @@ public final class MainActivity extends Activity {
                 StringBuilder message = new StringBuilder();
                 message.append("Actual backend: ").append(preferred.backend.name()).append('\n');
                 message.append("QNN CPU fallback: disabled\n");
-                message.append("HTP options: auto/default; ADSP path: ORT default\n");
+                message.append("HTP options: auto/default; ADSP path: app native only\n");
                 message.append("ORT CPU thread limit: 1\n");
                 message.append("Init/inference: ").append(preferred.initMillis).append(" / ")
                         .append(preferred.inferenceMillis).append(" ms\n");

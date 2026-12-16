@@ -2,6 +2,7 @@ package dev.npuvoice;
 
 import android.content.Context;
 import android.os.Process;
+import android.system.Os;
 
 import ai.onnxruntime.OnnxTensor;
 import ai.onnxruntime.OrtEnvironment;
@@ -84,6 +85,7 @@ public final class SileroVadEngine {
         File metadata = new File(model.getParentFile().getParentFile(), "metadata.json");
         Quantization quantization = Quantization.read(metadata);
         String nativeDirectory = context.getApplicationInfo().nativeLibraryDir;
+        Os.setenv("ADSP_LIBRARY_PATH", nativeDirectory, true);
         OrtEnvironment environment = OrtEnvironment.getEnvironment();
         File profileDirectory = context.getExternalFilesDir(null);
         if (profileDirectory == null) {
