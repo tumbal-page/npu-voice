@@ -20,6 +20,24 @@
       "enabled": true
     },
     {
+      "id": "silero-vad-float-gpu",
+      "version": "0.68.0",
+      "stage": "vad",
+      "fileName": "silero_vad-onnx-float.zip",
+      "sourceUrl": "https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/silero_vad/releases/v0.68.0/silero_vad-onnx-float.zip",
+      "sizeBytes": 1086319,
+      "sha256": "a107aaa7c5ef21f08725697f98b07881f0fe54fce9dcfa6802aadba41f95b47f",
+      "license": "MIT",
+      "licenseUrl": "https://github.com/snakers4/silero-vad/blob/446da2ad95fc90d67a3b12e12ea3f5410b9b3ec4/LICENSE",
+      "backendVariants": ["qnn-gpu"],
+      "archiveMembers": [
+        "silero_vad-onnx-float/metadata.json",
+        "silero_vad-onnx-float/silero_vad_onnx/silero_vad.onnx",
+        "silero_vad-onnx-float/silero_vad_onnx/silero_vad.data"
+      ],
+      "enabled": true
+    },
+    {
       "id": "silero-vad-float-opset19",
       "version": "0.68.0-opset19.1",
       "stage": "vad",
