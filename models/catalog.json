@@ -11,86 +11,11 @@
       "sha256": "a107aaa7c5ef21f08725697f98b07881f0fe54fce9dcfa6802aadba41f95b47f",
       "license": "MIT",
       "licenseUrl": "https://github.com/snakers4/silero-vad/blob/446da2ad95fc90d67a3b12e12ea3f5410b9b3ec4/LICENSE",
-      "backendVariants": ["cpu", "qnn-gpu", "qnn-htp"],
+      "backendVariants": ["cpu"],
       "archiveMembers": [
         "silero_vad-onnx-float/metadata.json",
         "silero_vad-onnx-float/silero_vad_onnx/silero_vad.onnx",
         "silero_vad-onnx-float/silero_vad_onnx/silero_vad.data"
-      ],
-      "enabled": true
-    },
-    {
-      "id": "silero-vad-float-gpu",
-      "version": "0.68.0",
-      "stage": "vad",
-      "fileName": "silero_vad-onnx-float.zip",
-      "sourceUrl": "https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/silero_vad/releases/v0.68.0/silero_vad-onnx-float.zip",
-      "sizeBytes": 1086319,
-      "sha256": "a107aaa7c5ef21f08725697f98b07881f0fe54fce9dcfa6802aadba41f95b47f",
-      "license": "MIT",
-      "licenseUrl": "https://github.com/snakers4/silero-vad/blob/446da2ad95fc90d67a3b12e12ea3f5410b9b3ec4/LICENSE",
-      "backendVariants": ["qnn-gpu"],
-      "archiveMembers": [
-        "silero_vad-onnx-float/metadata.json",
-        "silero_vad-onnx-float/silero_vad_onnx/silero_vad.onnx",
-        "silero_vad-onnx-float/silero_vad_onnx/silero_vad.data"
-      ],
-      "enabled": true
-    },
-    {
-      "id": "silero-vad-float-opset19",
-      "version": "0.68.0-opset19.1",
-      "stage": "vad",
-      "fileName": "silero_vad-onnx-float-opset19.zip",
-      "sourceUrl": "https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/silero_vad/releases/v0.68.0/silero_vad-onnx-float.zip",
-      "sizeBytes": 1086078,
-      "sha256": "07919fc825cc911765b7d0e3c97c3c48b40c401ee082b72e19b9b6f60a185d8d",
-      "manualOnly": true,
-      "license": "MIT",
-      "licenseUrl": "https://github.com/snakers4/silero-vad/blob/446da2ad95fc90d67a3b12e12ea3f5410b9b3ec4/LICENSE",
-      "backendVariants": ["qnn-htp"],
-      "archiveMembers": [
-        "silero_vad-onnx-float/metadata.json",
-        "silero_vad-onnx-float/silero_vad_onnx/silero_vad.onnx",
-        "silero_vad-onnx-float/silero_vad_onnx/silero_vad.data"
-      ],
-      "enabled": true
-    },
-    {
-      "id": "silero-vad-w8a16-int16-io",
-      "version": "0.68.0-int16-io.1",
-      "stage": "vad",
-      "fileName": "silero_vad-onnx-w8a16-int16-io.zip",
-      "sourceUrl": "https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/silero_vad/releases/v0.68.0/silero_vad-onnx-w8a16_mixed_int16.zip",
-      "sizeBytes": 879681,
-      "sha256": "06d4e44d9654fd0154a690a09c7a22707ea9e8fbdc9f3928b08871190e8201c2",
-      "manualOnly": true,
-      "license": "MIT",
-      "licenseUrl": "https://github.com/snakers4/silero-vad/blob/master/LICENSE",
-      "backendVariants": ["cpu", "qnn-htp"],
-      "archiveMembers": [
-        "silero_vad-onnx-w8a16_mixed_int16/metadata.json",
-        "silero_vad-onnx-w8a16_mixed_int16/silero_vad_onnx/silero_vad.onnx",
-        "silero_vad-onnx-w8a16_mixed_int16/silero_vad_onnx/silero_vad.data"
-      ],
-      "enabled": true
-    },
-    {
-      "id": "silero-vad-w8a16-float-io",
-      "version": "0.68.0-float-io.1",
-      "stage": "vad",
-      "fileName": "silero_vad-onnx-w8a16-float-io.zip",
-      "sourceUrl": "https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/silero_vad/releases/v0.68.0/silero_vad-onnx-w8a16_mixed_int16.zip",
-      "sizeBytes": 879542,
-      "sha256": "e55e85593d2fd372368f334ee8ec26aee43acc1ce78a8e6a3578877ef0472382",
-      "manualOnly": true,
-      "license": "MIT",
-      "licenseUrl": "https://github.com/snakers4/silero-vad/blob/master/LICENSE",
-      "backendVariants": ["qnn-htp"],
-      "archiveMembers": [
-        "silero_vad-onnx-w8a16_mixed_int16/metadata.json",
-        "silero_vad-onnx-w8a16_mixed_int16/silero_vad_onnx/silero_vad.onnx",
-        "silero_vad-onnx-w8a16_mixed_int16/silero_vad_onnx/silero_vad.data"
       ],
       "enabled": true
     },

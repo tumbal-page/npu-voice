@@ -115,10 +115,7 @@ mod tests {
             assert!(asset.requires_manual_import());
         }
 
-        for id in [
-            "silero-vad-w8a16-float-io",
-            "silero-vad-w8a16-float-io-unroll16",
-        ] {
+        for id in ["silero-vad-w8a16-float-io-unroll16"] {
             assert!(catalog
                 .assets
                 .iter()
