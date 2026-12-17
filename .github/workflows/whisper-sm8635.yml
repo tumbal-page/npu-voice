@@ -43,6 +43,26 @@ jobs:
           python "$QAIRT_SDK_ROOT/bin/check-python-dependency"
           python -m pip install onnx==1.19.1
 
+      - name: Configure SM8635 HTP context generation
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          build = Path.cwd() / 'build'
+          sdk = Path.cwd() / 'qairt/2.50.0.260828'
+          build.mkdir(exist_ok=True)
+          extension = build / 'htp_backend_ext.json'
+          extension.write_text(json.dumps({
+              'devices': [{'dsp_arch': 'v73', 'soc_model': 68}]
+          }, indent=2) + '\n')
+          (build / 'htp_config.json').write_text(json.dumps({
+              'backend_extensions': {
+                  'shared_library_path': str(sdk / 'lib/x86_64-linux-clang/libQnnHtpNetRunExtensions.so'),
+                  'config_file_path': str(extension)
+              }
+          }, indent=2) + '\n')
+          PY
+
       - name: Convert encoder for SM8635 HTP73
         run: |
           . .venv/bin/activate
@@ -53,12 +73,17 @@ jobs:
             --input_network sources/encoder.onnx \
             --output_path build/encoder/model.cpp \
             --quantization_overrides sources/encoder.encodings
+          qnn-model-lib-generator \
+            -c build/encoder/model.cpp \
+            -b build/encoder/model.bin \
+            -o build/encoder/lib \
+            -t x86_64-linux-clang
           qnn-context-binary-generator \
-            --model build/encoder/model.cpp \
-            --binary_file build/encoder/model.bin \
+            --model build/encoder/lib/x86_64-linux-clang/libmodel.so \
+            --backend "$QAIRT_SDK_ROOT/lib/x86_64-linux-clang/libQnnHtp.so" \
+            --binary_file model.bin \
             --output_dir build/encoder/context \
-            --soc_model 68 \
-            --htp_arch 73
+            --config_file build/htp_config.json
 
       - name: Convert decoder for SM8635 HTP73
         run: |
@@ -70,12 +95,17 @@ jobs:
             --input_network sources/decoder.onnx \
             --output_path build/decoder/model.cpp \
             --quantization_overrides sources/decoder.encodings
+          qnn-model-lib-generator \
+            -c build/decoder/model.cpp \
+            -b build/decoder/model.bin \
+            -o build/decoder/lib \
+            -t x86_64-linux-clang
           qnn-context-binary-generator \
-            --model build/decoder/model.cpp \
-            --binary_file build/decoder/model.bin \
+            --model build/decoder/lib/x86_64-linux-clang/libmodel.so \
+            --backend "$QAIRT_SDK_ROOT/lib/x86_64-linux-clang/libQnnHtp.so" \
+            --binary_file model.bin \
             --output_dir build/decoder/context \
-            --soc_model 68 \
-            --htp_arch 73
+            --config_file build/htp_config.json
 
       - name: Wrap QNN contexts as ONNX EPContext models
         run: |
