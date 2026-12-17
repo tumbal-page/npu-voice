@@ -70,7 +70,7 @@
         "whisper_small_quantized-precompiled_qnn_onnx-w8a16-qualcomm_snapdragon_8gen3/decoder.onnx",
         "whisper_small_quantized-precompiled_qnn_onnx-w8a16-qualcomm_snapdragon_8gen3/decoder.bin"
       ],
-      "enabled": true
+      "enabled": false
     },
     {
       "id": "whisper-large-v3-turbo-qnn-w8a16",
