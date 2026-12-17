@@ -3,6 +3,9 @@
 /android/.gradle/
 /android/local.properties
 /android/app/build/
-/android/app/src/main/jniLibs/
+/android/app/src/main/jniLibs/*
+!/android/app/src/main/jniLibs/arm64-v8a/
+/android/app/src/main/jniLibs/arm64-v8a/*
+!/android/app/src/main/jniLibs/arm64-v8a/libQnn*.so
 *.jks
 *.keystore

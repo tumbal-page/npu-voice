@@ -16,8 +16,8 @@ android {
         applicationId "dev.npuvoice"
         minSdk 24
         targetSdk 36
-        versionCode 23
-        versionName "0.8.0"
+        versionCode 24
+        versionName "0.8.1"
     }
 
     signingConfigs {
@@ -65,6 +65,16 @@ android {
                     "**/libQnnHtpV79Stub.so",
                     "**/libQnnHtpV81Skel.so",
                     "**/libQnnHtpV81Stub.so"
+            ]
+            pickFirsts += [
+                    "**/libQnnDsp.so",
+                    "**/libQnnHtp.so",
+                    "**/libQnnHtpPrepare.so",
+                    "**/libQnnSystem.so",
+                    "**/libQnnHtpV73Skel.so",
+                    "**/libQnnHtpV73Stub.so",
+                    "**/libQnnHtpV75Skel.so",
+                    "**/libQnnHtpV75Stub.so"
             ]
         }
     }
